@@ -31,6 +31,7 @@ export default function AddTask({ onAddTask, isVisible, onClose, defaultClientNa
   const [priority, setPriority] = useState<Priority>('Low');
   const [status, setStatus] = useState<Status>('InProcess');
   const [clientName, setClientName] = useState('');
+  const [projectName, setProjectName] = useState('');
   const [cms, setCms] = useState<string | null>(null);
   const [webUrl, setWebUrl] = useState('');
   const [figmaUrl, setFigmaUrl] = useState('');
@@ -53,6 +54,7 @@ export default function AddTask({ onAddTask, isVisible, onClose, defaultClientNa
     setPriority('Low');
     setStatus('InProcess');
     setClientName(defaultClientName && defaultClientName !== 'all' ? defaultClientName : '');
+    setProjectName('');
     setCms(null);
     setWebUrl('');
     setFigmaUrl('');
@@ -103,7 +105,8 @@ export default function AddTask({ onAddTask, isVisible, onClose, defaultClientNa
       priority,
       completed: false,
       status,
-      clientName: clientName.trim(),
+      // clientName is the project's display name; clientGroup links it to the client
+      clientName: projectName.trim() || clientName.trim(),
       clientGroup: clientName.trim(),
       cms,
       webUrl: webUrl.trim(),
@@ -157,6 +160,20 @@ export default function AddTask({ onAddTask, isVisible, onClose, defaultClientNa
               </div>
             ) : null}
 
+            <div>
+              <label htmlFor="projectName" className={labelClass}>Project Name</label>
+              <input
+                type="text"
+                id="projectName"
+                value={projectName}
+                onChange={(e) => setProjectName(e.target.value)}
+                className={fieldClass}
+                placeholder="Defaults to client name"
+                maxLength={200}
+                autoFocus
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="clientName" className={labelClass}>Client *</label>
@@ -167,7 +184,6 @@ export default function AddTask({ onAddTask, isVisible, onClose, defaultClientNa
                   className={fieldClass}
                   required
                   disabled={clientsLoading || clients.length === 0}
-                  autoFocus
                 >
                   <option value="">{clientsLoading ? 'Loading...' : 'Select...'}</option>
                   {clients.map(client => (

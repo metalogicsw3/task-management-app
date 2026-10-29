@@ -15,6 +15,7 @@ interface TaskItemProps {
   onEditTask: (id: string, updates: Partial<Task>) => void;
   showCost?: boolean;
   showCostColumn?: boolean;
+  showClientColumn?: boolean;
   viewMode?: 'list' | 'card';
   index?: number;
 }
@@ -31,7 +32,7 @@ const statusPillLabels: Record<string, string> = {
   'Waiting for Quote': 'Waiting',
 };
 
-export default function TaskItem({ task, onDeleteTask, onEditTask, showCost = false, showCostColumn = true, viewMode = 'list', index }: TaskItemProps) {
+export default function TaskItem({ task, onDeleteTask, onEditTask, showCost = false, showCostColumn = true, showClientColumn = false, viewMode = 'list', index }: TaskItemProps) {
   const { user } = useAuth();
   const { assignees } = useAssignees();
   const { clients } = useClients();
@@ -464,6 +465,11 @@ export default function TaskItem({ task, onDeleteTask, onEditTask, showCost = fa
         <td className="px-3 py-3">
           <div className="max-w-[220px] truncate font-semibold text-gray-900">{task.clientName || 'Untitled project'}</div>
         </td>
+        {showClientColumn && (
+          <td className="px-3 py-3">
+            <div className="max-w-[180px] truncate text-gray-600">{task.clientGroup || '-'}</div>
+          </td>
+        )}
         <td className="px-3 py-3">
           {task.cms ? (
             <span className="inline-flex items-center rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700">{task.cms}</span>
@@ -543,7 +549,7 @@ export default function TaskItem({ task, onDeleteTask, onEditTask, showCost = fa
       </tr>
       {isExpanded && (
         <tr className="bg-gray-50/60">
-          <td colSpan={user?.role === 'admin' && showCostColumn ? 8 : 7} className="border-t border-gray-100 p-4" onClick={(e) => e.stopPropagation()}>
+          <td colSpan={7 + (user?.role === 'admin' && showCostColumn ? 1 : 0) + (showClientColumn ? 1 : 0)} className="border-t border-gray-100 p-4" onClick={(e) => e.stopPropagation()}>
             <div className="space-y-3">
               {detailFields}
               <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">

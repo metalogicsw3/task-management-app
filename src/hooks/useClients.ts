@@ -74,7 +74,9 @@ export interface LoginDetailInput {
   password: string;
 }
 
-export function useClients() {
+// `userId` is the logged-in user's id; clients are refetched whenever it changes
+// so a login/logout without a page reload doesn't leave a stale (empty) list.
+export function useClients(userId?: string | null) {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -888,8 +890,13 @@ export function useClients() {
   }, [fetchClients]);
 
   useEffect(() => {
+    if (!userId) {
+      setClients([]);
+      setLoading(false);
+      return;
+    }
     fetchClients();
-  }, [fetchClients]);
+  }, [fetchClients, userId]);
 
   return {
     clients,

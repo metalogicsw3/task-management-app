@@ -6,6 +6,9 @@ import TaskItem from './TaskItem';
 import { generateGroupInvoice, generateAllTasksInvoice } from '@/utils/invoiceGenerator';
 import { useAuth } from '@/contexts/AuthContext';
 
+// Month-tab key that shows every project in the selected year
+const ALL_MONTHS = 'All Months';
+
 interface TaskListProps {
   tasks: Task[];
   onDeleteTask: (id: string) => void;
@@ -62,6 +65,7 @@ export default function TaskList({ tasks, onDeleteTask, onEditTask, selectedGrou
 
   // Update selected month if current selection has no tasks
   useEffect(() => {
+    if (selectedMonth === ALL_MONTHS) return;
     if (monthsWithTasks.length > 0 && !monthsWithTasks.includes(selectedMonth)) {
       setSelectedMonth(monthsWithTasks[0]);
     }
@@ -120,7 +124,14 @@ export default function TaskList({ tasks, onDeleteTask, onEditTask, selectedGrou
 
   // Get tasks for selected month
   const selectedMonthTasks = useMemo(() => {
-    let monthTasks = tasksByMonth[selectedMonth] || [];
+    let monthTasks = selectedMonth === ALL_MONTHS
+      ? [...tasks].sort((a, b) => {
+          if (!a.dueDate && !b.dueDate) return 0;
+          if (!a.dueDate) return 1;
+          if (!b.dueDate) return -1;
+          return a.dueDate.getTime() - b.dueDate.getTime();
+        })
+      : tasksByMonth[selectedMonth] || [];
     
     // Filter by group
     if (effectiveSelectedGroup !== 'all') {
@@ -138,7 +149,7 @@ export default function TaskList({ tasks, onDeleteTask, onEditTask, selectedGrou
     }
     
     return monthTasks;
-  }, [tasksByMonth, selectedMonth, effectiveSelectedGroup, statusTab]);
+  }, [tasks, tasksByMonth, selectedMonth, effectiveSelectedGroup, statusTab]);
 
   const handleGenerateInvoice = () => {
     try {
@@ -187,6 +198,21 @@ export default function TaskList({ tasks, onDeleteTask, onEditTask, selectedGrou
       {/* Month tabs */}
       <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-3 py-2.5">
         <div className="flex items-center gap-1 overflow-x-auto">
+          <button
+            className={`px-3 py-1.5 rounded text-xs font-medium transition-colors whitespace-nowrap ${
+              selectedMonth === ALL_MONTHS
+                ? 'bg-gray-900 text-white'
+                : 'hover:bg-gray-200 text-gray-700 hover:text-gray-900'
+            }`}
+            onClick={() => setSelectedMonth(ALL_MONTHS)}
+            title={`All months - ${tasks.length} projects`}
+          >
+            All
+            <span className="ml-1 px-1.5 py-0.5 bg-gray-200 text-gray-600 rounded text-xs">
+              {tasks.length}
+            </span>
+          </button>
+          <span className="mx-1 h-4 w-px shrink-0 bg-gray-300" />
           {months.map(month => {
             const hasTasksInMonth = tasksByMonth[month.value] && tasksByMonth[month.value].length > 0;
             return (
@@ -363,7 +389,7 @@ export default function TaskList({ tasks, onDeleteTask, onEditTask, selectedGrou
           </div>
           <h3 className="text-gray-900 font-medium mb-1">No projects found</h3>
           <p className="text-gray-500 text-sm">
-            No {statusTab === 'completed' ? 'completed' : statusTab === 'inprocess' ? 'in-process' : ''} projects in {selectedMonth}
+            No {statusTab === 'completed' ? 'completed' : statusTab === 'inprocess' ? 'in-process' : ''} projects {selectedMonth === ALL_MONTHS ? 'this year' : `in ${selectedMonth}`}
           </p>
         </div>
       ) : viewMode === 'card' ? (
@@ -388,6 +414,7 @@ export default function TaskList({ tasks, onDeleteTask, onEditTask, selectedGrou
               <tr className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
                 <th className="w-10 px-3 py-2.5">#</th>
                 <th className="px-3 py-2.5">Project Name</th>
+                <th className="px-3 py-2.5">Client</th>
                 <th className="px-3 py-2.5">Type</th>
                 <th className="px-3 py-2.5">Links</th>
                 <th className="px-3 py-2.5">Due Date</th>
@@ -405,6 +432,7 @@ export default function TaskList({ tasks, onDeleteTask, onEditTask, selectedGrou
                   onEditTask={onEditTask}
                   showCost={showCost}
                   showCostColumn={false}
+                  showClientColumn
                   viewMode="list"
                 />
               ))}

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext } from 'react';
 import { useClients as useClientsHook } from '@/hooks/useClients';
+import { useAuth } from '@/contexts/AuthContext';
 
 // Re-export types from useClients for convenience
 export type { Client, ClientTask, ClientInput, TaskInput, ClientProject, ProjectInput } from '@/hooks/useClients';
@@ -11,7 +12,8 @@ type ClientContextType = ReturnType<typeof useClientsHook>;
 const ClientContext = createContext<ClientContextType | undefined>(undefined);
 
 export function ClientProvider({ children }: { children: React.ReactNode }) {
-  const clientsData = useClientsHook();
+  const { user } = useAuth();
+  const clientsData = useClientsHook(user?.id);
 
   return (
     <ClientContext.Provider value={clientsData}>
