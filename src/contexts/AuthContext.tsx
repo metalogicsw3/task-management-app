@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 interface User {
   id: string;
@@ -13,6 +13,7 @@ interface User {
     canViewClients: boolean;
     canEditClients: boolean;
     canManageUsers: boolean;
+    canAccessAttendance: boolean;
   };
 }
 

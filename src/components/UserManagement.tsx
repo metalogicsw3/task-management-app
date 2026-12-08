@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { notifyTeamMembersUpdated } from '@/utils/teamMembersSync';
-import ProjectTypeManagement from './ProjectTypeManagement';
-import ExpenseCategoryManagement from './ExpenseCategoryManagement';
+import { useEffect, useState } from 'react';
 import CompanyDataCategoryManagement from './CompanyDataCategoryManagement';
+import ExpenseCategoryManagement from './ExpenseCategoryManagement';
+import ProjectTypeManagement from './ProjectTypeManagement';
 
 interface User {
   id: string;
@@ -18,6 +18,7 @@ interface User {
     canViewClients: boolean;
     canEditClients: boolean;
     canManageUsers: boolean;
+    canAccessAttendance: boolean;
   };
   createdAt: string;
   updatedAt: string;
@@ -34,6 +35,7 @@ interface UserFormData {
     canViewClients: boolean;
     canEditClients: boolean;
     canManageUsers: boolean;
+    canAccessAttendance: boolean;
   };
 }
 
@@ -61,7 +63,8 @@ export default function UserManagement() {
       canEditTasks: false,
       canViewClients: true,
       canEditClients: true,
-      canManageUsers: false
+      canManageUsers: false,
+      canAccessAttendance: false,
     }
   });
 
@@ -300,7 +303,8 @@ export default function UserManagement() {
         canEditTasks: false,
         canViewClients: true,
         canEditClients: true,
-        canManageUsers: false
+        canManageUsers: false,
+        canAccessAttendance: false,
       }
     });
     setShowCreateForm(false);
@@ -517,6 +521,16 @@ export default function UserManagement() {
                   />
                   <span className="text-sm text-gray-700">Can Manage Team</span>
                 </label>
+                <label className="flex items-center">
+                  <input
+                    type="checkbox"
+                    name="canAccessAttendance"
+                    checked={formData.permissions.canAccessAttendance}
+                    onChange={handleInputChange}
+                    className="mr-2"
+                  />
+                  <span className="text-sm text-gray-700">Can Access Attendance</span>
+                </label>
               </div>
             </div>
 
@@ -622,6 +636,11 @@ export default function UserManagement() {
                         {userItem.permissions.canManageUsers && (
                           <span className="inline-flex px-2 py-1 text-xs bg-purple-100 text-purple-800 rounded">
                             Manage Team
+                          </span>
+                        )}
+                        {userItem.permissions.canAccessAttendance && (
+                          <span className="inline-flex px-2 py-1 text-xs bg-indigo-100 text-indigo-800 rounded">
+                            Attendance
                           </span>
                         )}
                       </div>

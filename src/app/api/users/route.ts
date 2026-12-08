@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
+import { verifyAuth } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 import User from '@/models/User';
-import { verifyAuth } from '@/lib/auth';
+import bcrypt from 'bcryptjs';
+import { NextRequest, NextResponse } from 'next/server';
 
 // GET /api/users - List all users (for assignments and admin management)
 export async function GET(request: NextRequest) {
@@ -117,7 +117,8 @@ export async function POST(request: NextRequest) {
       canEditTasks: false,
       canViewClients: true,
       canEditClients: true,
-      canManageUsers: false
+      canManageUsers: false,
+      canAccessAttendance: false,
     };
 
     // Only a full admin may mint another admin or grant user-management

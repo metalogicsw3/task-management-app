@@ -12,6 +12,7 @@ export interface IUser {
     canViewClients: boolean;
     canEditClients: boolean;
     canManageUsers: boolean;
+    canAccessAttendance: boolean;
   };
   createdAt: Date;
   updatedAt: Date;
@@ -58,6 +59,10 @@ const userSchema = new mongoose.Schema({
       default: true
     },
     canManageUsers: {
+      type: Boolean,
+      default: false
+    },
+    canAccessAttendance: {
       type: Boolean,
       default: false
     }

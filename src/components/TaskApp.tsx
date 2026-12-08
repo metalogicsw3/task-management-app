@@ -1,22 +1,24 @@
 'use client';
 
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { Task, TaskInput } from '@/types/task';
-import { useTasks } from '@/hooks/useTasks';
-import { useAssignees } from '@/contexts/AssigneeContext';
-import { useAuth } from '@/contexts/AuthContext';
-import { useClients, Client } from '@/contexts/ClientContext';
-import TaskList from '@/components/TaskList';
 import AddTask from '@/components/AddTask';
+import AdminAttendanceDashboard from '@/components/attendance/AdminAttendanceDashboard';
+import EmployeeAttendanceDashboard from '@/components/attendance/EmployeeAttendanceDashboard';
 import ClientsList from '@/components/ClientsList';
 import ClientTab from '@/components/ClientTab';
-import Logo from '@/components/Logo';
-import UserManagement from '@/components/UserManagement';
-import HostingManagement from '@/components/HostingManagement';
-import MonthlyExpenses from '@/components/MonthlyExpenses';
 import CompanyDataManagement from '@/components/CompanyDataManagement';
-import TeamTasksPage from '@/components/TeamTasksPage';
+import HostingManagement from '@/components/HostingManagement';
 import InvoicesTab from '@/components/invoices/InvoicesTab';
+import Logo from '@/components/Logo';
+import MonthlyExpenses from '@/components/MonthlyExpenses';
+import TaskList from '@/components/TaskList';
+import TeamTasksPage from '@/components/TeamTasksPage';
+import UserManagement from '@/components/UserManagement';
+import { useAssignees } from '@/contexts/AssigneeContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { Client, useClients } from '@/contexts/ClientContext';
+import { useTasks } from '@/hooks/useTasks';
+import { Task, TaskInput } from '@/types/task';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export default function TaskApp() {
   const { user, logout } = useAuth();
@@ -35,7 +37,7 @@ export default function TaskApp() {
   const [selectedGroup] = useState<string>('all');
   const [showYearEarnings, setShowYearEarnings] = useState(false);
   const [showProjectValue, setShowProjectValue] = useState(false);
-  const [activeTab, setActiveTab] = useState<'tasks' | 'clients' | 'hosting' | 'expenses' | 'users' | 'company-data' | 'team-tasks' | 'invoices'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'clients' | 'hosting' | 'expenses' | 'users' | 'company-data' | 'team-tasks' | 'invoices' | 'attendance'>('tasks');
   const [openClientTabs, setOpenClientTabs] = useState<string[]>([]);
   const [activeClientTab, setActiveClientTab] = useState<string | null>(null);
   const hasSetInitialTab = useRef(false);
@@ -360,6 +362,26 @@ export default function TaskApp() {
                 <span className="flex-1 text-left">Invoices</span>
               </button>
             )}
+
+            {/* Attendance & Payroll — visible to admins and users with canAccessAttendance */}
+            {(user?.role === 'admin' || user?.permissions?.canAccessAttendance) && (
+              <button
+                onClick={() => {
+                  setActiveTab('attendance');
+                  setActiveClientTab(null);
+                }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  activeTab === 'attendance'
+                    ? 'bg-indigo-50 text-indigo-600'
+                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                }`}
+              >
+                <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span className="flex-1 text-left">Attendance</span>
+              </button>
+            )}
           </div>
 
           {/* Open client tabs */}
@@ -616,6 +638,15 @@ export default function TaskApp() {
             /* Invoices Content */
             <div className="flex-1 bg-slate-100">
               <InvoicesTab />
+            </div>
+          ) : activeTab === 'attendance' ? (
+            /* Attendance & Payroll Content */
+            <div className="flex-1 bg-gray-50 overflow-auto">
+              {user?.role === 'admin' ? (
+                <AdminAttendanceDashboard />
+              ) : (
+                <EmployeeAttendanceDashboard />
+              )}
             </div>
           ) : (
             /* No Permission Message */

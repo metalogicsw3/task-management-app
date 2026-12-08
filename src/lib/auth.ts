@@ -1,8 +1,8 @@
-import { NextRequest } from 'next/server';
-import { jwtVerify } from 'jose';
-import dbConnect from './mongodb';
 import User from '@/models/User';
+import { jwtVerify } from 'jose';
+import { NextRequest } from 'next/server';
 import { getJwtSecret } from './jwt';
+import dbConnect from './mongodb';
 
 // Re-exported for existing callers that import it from '@/lib/auth'.
 export { getJwtSecret };
@@ -18,6 +18,7 @@ export interface AuthenticatedUser {
     canViewClients: boolean;
     canEditClients: boolean;
     canManageUsers: boolean;
+    canAccessAttendance: boolean;
   };
 }
 
@@ -36,6 +37,8 @@ function isPermissions(value: unknown): value is Permissions {
     typeof v.canViewClients === 'boolean' &&
     typeof v.canEditClients === 'boolean' &&
     typeof v.canManageUsers === 'boolean'
+    // canAccessAttendance may be absent on old tokens — that's fine,
+    // verifyAuth always re-fetches from DB; this guard is only the fallback.
   );
 }
 
