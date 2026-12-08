@@ -1,7 +1,7 @@
 'use client';
 
 import { PayrollRecord } from '@/types/attendance';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface Props {
   userId?: string;
@@ -29,7 +29,7 @@ export default function MonthlySalarySummary({ userId, isAdmin }: Props) {
   const [adjForm, setAdjForm] = useState({ type: 'bonus', description: '', amount: '' });
   const [showAdjForm, setShowAdjForm] = useState<string | null>(null); // payrollId
 
-  const fetchRecords = async () => {
+  const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams({ year: String(year), month: String(month) });
@@ -42,9 +42,9 @@ export default function MonthlySalarySummary({ userId, isAdmin }: Props) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [year, month, userId]);
 
-  useEffect(() => { fetchRecords(); }, [year, month, userId, fetchRecords]);
+  useEffect(() => { fetchRecords(); }, [fetchRecords]);
 
   const handleGenerate = async () => {
     setGenerating(true);
