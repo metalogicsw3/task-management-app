@@ -282,7 +282,7 @@ export default function OfficeSettingsPanel() {
               value={newIp}
               onChange={(e) => setNewIp(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && addIp()}
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-[#1e2939]"
             />
             <button
               onClick={addIp}
@@ -297,7 +297,7 @@ export default function OfficeSettingsPanel() {
   );
 }
 
-const INPUT = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+const INPUT = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-[#1e2939]';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
