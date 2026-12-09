@@ -1,14 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
+import {
+    extractClientIp,
+    isApprovedIp,
+    localDateToUtcMidnight,
+    todayPKT,
+} from '@/lib/attendance';
+import { verifyAuth } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 import AttendanceRecord from '@/models/AttendanceRecord';
+import LeaveRequest from '@/models/LeaveRequest';
 import OfficeSettings from '@/models/OfficeSettings';
-import { verifyAuth } from '@/lib/auth';
-import {
-  extractClientIp,
-  isApprovedIp,
-  todayPKT,
-  localDateToUtcMidnight,
-} from '@/lib/attendance';
+import mongoose from 'mongoose';
+import { NextRequest, NextResponse } from 'next/server';
 
 /**
  * GET /api/attendance/status
@@ -34,26 +36,37 @@ export async function GET(request: NextRequest) {
 
   const record = await AttendanceRecord.findOne({ userId: user.userId, date: todayMidnight });
 
-  // Count this month's lates
+  // Current month boundaries in PKT
   const pktNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi' }));
   const monthStartPKT = new Date(pktNow.getFullYear(), pktNow.getMonth(), 1);
-  const monthEndPKT = new Date(pktNow.getFullYear(), pktNow.getMonth() + 1, 0, 23, 59, 59);
+  const monthEndPKT   = new Date(pktNow.getFullYear(), pktNow.getMonth() + 1, 0, 23, 59, 59);
 
+  // Monthly late count from attendance records
   const monthlyLateCount = await AttendanceRecord.countDocuments({
     userId: user.userId,
     isLate: true,
-    date: { $gte: monthStartPKT, $lte: monthEndPKT },
+    date:   { $gte: monthStartPKT, $lte: monthEndPKT },
   });
 
-  // Remaining leave allowance
-  const usedLeaveThisMonth = await AttendanceRecord.countDocuments({
-    userId: user.userId,
-    leaveAbsorbed: true,
-    date: { $gte: monthStartPKT, $lte: monthEndPKT },
+  // Remaining leave allowance — query LeaveRequest (authoritative source).
+  // AttendanceRecord.leaveAbsorbed only tracks late-penalty absorptions,
+  // not actual leave days taken, so it was always showing 1 day remaining
+  // even after a leave was recorded.
+  const userObjectId = new mongoose.Types.ObjectId(user.userId);
+  const approvedLeavesThisMonth = await LeaveRequest.find({
+    userId:    userObjectId,
+    status:    'approved',
+    leaveType: 'monthly_allowance',
+    startDate: { $gte: monthStartPKT, $lte: monthEndPKT },
   });
+
+  const leaveDaysTaken = approvedLeavesThisMonth.reduce(
+    (sum, l) => sum + (l.workingDaysCovered || 1), 0
+  );
+
   const remainingLeaveAllowance = Math.max(
     0,
-    settings.monthlyPaidLeaveAllowance - usedLeaveThisMonth
+    settings.monthlyPaidLeaveAllowance - leaveDaysTaken
   );
 
   return NextResponse.json({
@@ -65,10 +78,10 @@ export async function GET(request: NextRequest) {
     monthlyLateCount,
     remainingLeaveAllowance,
     officeSettings: {
-      officeStartTime: settings.officeStartTime,
-      officeEndTime: settings.officeEndTime,
+      officeStartTime:    settings.officeStartTime,
+      officeEndTime:      settings.officeEndTime,
       gracePeriodMinutes: settings.gracePeriodMinutes,
-      timezone: settings.timezone,
+      timezone:           settings.timezone,
     },
   });
 }
