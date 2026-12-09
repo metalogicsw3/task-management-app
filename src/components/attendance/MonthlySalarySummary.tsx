@@ -43,10 +43,7 @@ interface LiveData {
     totalHoursWorked: number;
     earlyDepartures: number;
     unauthorizedAbsences: number;
-    leaveAllowanceUsed: number;
-    leaveAllowanceTotal: number;
-    totalLeaveDaysUsed: number;
-    leaveAllowanceRemaining: number;
+    leaveAbsorbedCount: number;
     lateRows: Array<{
       date: string;
       checkInTime: string | null;
@@ -55,11 +52,20 @@ interface LiveData {
       leaveAbsorbed: boolean;
     }>;
   };
+  leaves: {
+    totalLeaveDaysTaken: number;
+    paidLeaveDays: number;
+    extraLeaveDays: number;
+    leaveAllowanceTotal: number;
+    leaveAllowanceRemaining: number;
+  };
   deductions: {
     hourlyDeductions: number;
     halfDayDeductions: number;
     fullDayDeductions: number;
+    lateDeductions: number;
     unauthorizedAbsenceDeductions: number;
+    extraLeaveDeductions: number;
     totalDeductions: number;
   };
   estimatedSalary: number;
@@ -152,20 +158,46 @@ function LiveSalaryView({ userId }: { userId?: string }) {
 
           {/* Attendance summary */}
           <SectionTitle>Attendance</SectionTitle>
-          <Row label="Days Present"            value={`${data.attendance.daysPresent} days`} />
-          <Row label="Days Absent"             value={`${data.attendance.daysAbsent} days`} />
-          <Row label="Approved Leaves"         value={`${data.attendance.approvedLeaves} day${data.attendance.approvedLeaves !== 1 ? 's' : ''}`} />
-          <Row label="Late Arrivals"           value={data.attendance.lateArrivals} />
-          <Row label="Total Hours Worked"      value={`${data.attendance.totalHoursWorked}h`} />
-          <Row label="Early Departures"        value={data.attendance.earlyDepartures} />
-          <Row label="Unauthorized Absences"   value={data.attendance.unauthorizedAbsences} />
-          <Row label="Leave Allowance Used"    value={`${data.attendance.totalLeaveDaysUsed} / ${data.attendance.leaveAllowanceTotal} day(s)`} />
-          <Row label="Leave Allowance Remaining" value={`${data.attendance.leaveAllowanceRemaining} day(s)`} bonus={data.attendance.leaveAllowanceRemaining > 0} />
+          <Row label="Days Present"          value={`${data.attendance.daysPresent} days`} />
+          <Row label="Days Absent"           value={`${data.attendance.daysAbsent} days`} />
+          <Row label="Approved Leaves"       value={`${data.attendance.approvedLeaves} day${data.attendance.approvedLeaves !== 1 ? 's' : ''}`} />
+          <Row label="Late Arrivals"         value={data.attendance.lateArrivals} />
+          <Row label="Total Hours Worked"    value={`${data.attendance.totalHoursWorked}h`} />
+          <Row label="Early Departures"      value={data.attendance.earlyDepartures} />
+          <Row label="Unauthorized Absences" value={data.attendance.unauthorizedAbsences} />
+
+          {/* Leave allowance summary */}
+          <div className="mt-3 border border-gray-100 rounded-lg overflow-hidden">
+            <div className="bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-600">Leave Allowance</div>
+            <div className="grid grid-cols-3 divide-x divide-gray-100">
+              <div className="px-3 py-2 text-center">
+                <div className="text-xs text-gray-500">Allowance</div>
+                <div className="text-sm font-bold text-gray-900 mt-0.5">{data.leaves.leaveAllowanceTotal} day</div>
+              </div>
+              <div className="px-3 py-2 text-center">
+                <div className="text-xs text-gray-500">Taken</div>
+                <div className={`text-sm font-bold mt-0.5 ${data.leaves.extraLeaveDays > 0 ? 'text-red-600' : 'text-gray-900'}`}>
+                  {data.leaves.totalLeaveDaysTaken} day{data.leaves.totalLeaveDaysTaken !== 1 ? 's' : ''}
+                  {data.leaves.extraLeaveDays > 0 && (
+                    <span className="ml-1 text-xs font-normal text-red-500">({data.leaves.extraLeaveDays} extra)</span>
+                  )}
+                </div>
+              </div>
+              <div className="px-3 py-2 text-center">
+                <div className="text-xs text-gray-500">Remaining</div>
+                <div className={`text-sm font-bold mt-0.5 ${data.leaves.leaveAllowanceRemaining > 0 ? 'text-green-600' : 'text-gray-500'}`}>
+                  {data.leaves.leaveAllowanceRemaining} day{data.leaves.leaveAllowanceRemaining !== 1 ? 's' : ''}
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* Late arrival breakdown */}
           {data.attendance.lateRows.length > 0 && (
             <div className="mt-3 border border-amber-100 rounded-lg overflow-hidden">
-              <div className="bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">Late Arrival Detail</div>
+              <div className="bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+                Late Arrivals ({data.attendance.lateArrivals})
+              </div>
               {data.attendance.lateRows.map((row, i) => (
                 <div key={i} className="flex items-center justify-between px-3 py-2 border-t border-amber-50 text-xs">
                   <span className="text-gray-700">
@@ -179,10 +211,10 @@ function LiveSalaryView({ userId }: { userId?: string }) {
                   {row.leaveAbsorbed ? (
                     <span className="text-blue-600 font-medium">Leave used</span>
                   ) : row.deductionType === 'none' ? (
-                    <span className="text-green-600 font-medium">Allowance</span>
+                    <span className="text-green-600 font-medium">Free allowance</span>
                   ) : (
                     <span className="text-red-600 font-medium">
-                      {row.deductionType.replace('_', ' ')} – {PKR(row.deductionAmount)}
+                      – {PKR(row.deductionAmount)} ({row.deductionType.replace('_', ' ')})
                     </span>
                   )}
                 </div>
@@ -194,10 +226,17 @@ function LiveSalaryView({ userId }: { userId?: string }) {
 
           {/* Deductions */}
           <SectionTitle>Deductions</SectionTitle>
-          <Row label="Late (hourly)"                value={PKR(data.deductions.hourlyDeductions)}   deduction={data.deductions.hourlyDeductions > 0} />
-          <Row label="Late (half-day)"              value={PKR(data.deductions.halfDayDeductions)}  deduction={data.deductions.halfDayDeductions > 0} />
-          <Row label="Late (full-day)"              value={PKR(data.deductions.fullDayDeductions)}  deduction={data.deductions.fullDayDeductions > 0} />
-          <Row label="Unauthorized absence"         value={PKR(data.deductions.unauthorizedAbsenceDeductions)} deduction={data.deductions.unauthorizedAbsenceDeductions > 0} />
+          <Row label="Late — hourly"           value={PKR(data.deductions.hourlyDeductions)}  deduction={data.deductions.hourlyDeductions > 0} />
+          <Row label="Late — half-day"         value={PKR(data.deductions.halfDayDeductions)} deduction={data.deductions.halfDayDeductions > 0} />
+          <Row label="Late — full-day"         value={PKR(data.deductions.fullDayDeductions)} deduction={data.deductions.fullDayDeductions > 0} />
+          <Row label="Unauthorized absence"    value={PKR(data.deductions.unauthorizedAbsenceDeductions)} deduction={data.deductions.unauthorizedAbsenceDeductions > 0} />
+          {data.deductions.extraLeaveDeductions > 0 && (
+            <Row
+              label={`Extra leave (${data.leaves.extraLeaveDays} day${data.leaves.extraLeaveDays !== 1 ? 's' : ''} beyond allowance)`}
+              value={PKR(data.deductions.extraLeaveDeductions)}
+              deduction
+            />
+          )}
 
           <div className="border-t border-gray-200 my-2" />
           <Row label="Total Deductions" value={PKR(data.deductions.totalDeductions)} deduction={data.deductions.totalDeductions > 0} bold />
