@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
   let daysAbsent             = 0;
   let approvedLeaves         = 0;
   let lateArrivals           = 0;
-  let gracePeriodUsed        = 0;
+  const gracePeriodUsed        = 0;
   let totalMinutesWorked     = 0;
   let earlyDepartures        = 0;
   let unauthorizedAbsences   = 0;

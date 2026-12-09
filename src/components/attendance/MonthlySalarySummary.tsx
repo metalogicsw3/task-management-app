@@ -90,9 +90,10 @@ function LiveSalaryView({ userId }: { userId?: string }) {
 
   useEffect(() => { fetchLive(); }, [fetchLive]);
 
-  // Auto-refresh every 60 s when viewing current month
+  // Auto-refresh every 60 s when viewing the current month
   useEffect(() => {
-    const isCurrentMonth = now.getFullYear() === year && now.getMonth() + 1 === month;
+    const today = new Date();
+    const isCurrentMonth = today.getFullYear() === year && today.getMonth() + 1 === month;
     if (!isCurrentMonth) return;
     const id = setInterval(fetchLive, 60_000);
     return () => clearInterval(id);

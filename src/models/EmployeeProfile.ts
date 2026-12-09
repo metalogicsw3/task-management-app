@@ -54,7 +54,7 @@ const employeeProfileSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-employeeProfileSchema.index({ userId: 1 });
+// userId index is implicit from unique:true on the field definition
 employeeProfileSchema.index({ isActive: 1 });
 
 const EmployeeProfile =

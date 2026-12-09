@@ -27,7 +27,7 @@ export default function TaskApp() {
   // Only fetch tasks if user has permission - use empty array if no permission
   const shouldFetchTasks = user?.permissions?.canViewTasks ?? false;
   const { tasks: fetchedTasks, loading, error, createTask, updateTask, deleteTask } = useTasks(selectedYear);
-  const tasks = shouldFetchTasks ? fetchedTasks : [];
+  const tasks = useMemo(() => (shouldFetchTasks ? fetchedTasks : []), [shouldFetchTasks, fetchedTasks]);
   
   const { refreshAssignees } = useAssignees();
   const { clients, refreshClients } = useClients();
@@ -72,7 +72,7 @@ export default function TaskApp() {
       
       hasSetInitialTab.current = true;
     }
-  }, [user?.permissions]);
+  }, [user?.permissions, user?.role, user?.username]);
 
   const handleLogout = async () => {
     await logout();
