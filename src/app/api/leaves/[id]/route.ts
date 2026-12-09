@@ -19,10 +19,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Params }
   if (!leave) return NextResponse.json({ success: false, error: 'Leave not found' }, { status: 404 });
 
   const body = await request.json();
-  const { action, adminNote } = body; // action: 'approve' | 'reject' | 'cancel'
+  const { action, adminNote } = body;
 
   if (action === 'cancel') {
-    // Employee can cancel their own pending leaves only
     if (leave.userId.toString() !== user.userId && user.role !== 'admin') {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
@@ -38,7 +37,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Params }
     return NextResponse.json({ success: true, leave });
   }
 
-  // Admin actions
+  // Admin-only actions below
   if (user.role !== 'admin') {
     return NextResponse.json({ success: false, error: 'Admin access required' }, { status: 403 });
   }
@@ -50,43 +49,40 @@ export async function PATCH(request: NextRequest, { params }: { params: Params }
     leave.reviewedAt = new Date();
     await leave.save();
 
-    // Update attendance records for the approved dates to on_leave
+    // Mark attendance records for covered dates as on_leave
     const cursor = new Date(leave.startDate);
     while (cursor <= leave.endDate) {
       const dateStr = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
       const dateMidnight = localDateToUtcMidnight(dateStr);
-
       await AttendanceRecord.findOneAndUpdate(
         { userId: leave.userId, date: dateMidnight },
-        {
-          $set: {
-            status: 'on_leave',
-            deductionType: 'none',
-            deductionAmount: 0,
-          },
-        },
+        { $set: { status: 'on_leave', deductionType: 'none', deductionAmount: 0 } },
         { upsert: false }
       );
-
       cursor.setDate(cursor.getDate() + 1);
     }
-
     return NextResponse.json({ success: true, leave });
   }
 
   if (action === 'reject') {
+    const wasApproved = leave.status === 'approved';
     leave.status = 'rejected';
     leave.adminNote = adminNote || null;
     leave.reviewedBy = user.userId as unknown as typeof leave.reviewedBy;
     leave.reviewedAt = new Date();
     await leave.save();
+
+    // If it was previously approved, revert on_leave attendance records
+    if (wasApproved) {
+      await revertAttendanceLeaveStatus(leave.userId.toString(), leave.startDate, leave.endDate);
+    }
     return NextResponse.json({ success: true, leave });
   }
 
   return NextResponse.json({ success: false, error: 'Invalid action' }, { status: 400 });
 }
 
-/** DELETE /api/leaves/[id] — Employee can delete pending own leave */
+/** DELETE /api/leaves/[id] — Admin can delete any leave; resets attendance records */
 export async function DELETE(request: NextRequest, { params }: { params: Params }) {
   const user = await verifyAuth(request);
   if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -97,14 +93,49 @@ export async function DELETE(request: NextRequest, { params }: { params: Params 
   const leave = await LeaveRequest.findById(id);
   if (!leave) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
 
-  if (leave.userId.toString() !== user.userId && user.role !== 'admin') {
-    return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+  // Employees can only delete their own pending leaves
+  if (user.role !== 'admin') {
+    if (leave.userId.toString() !== user.userId) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
+    if (leave.status !== 'pending') {
+      return NextResponse.json({ success: false, error: 'Only pending leaves can be deleted.' }, { status: 400 });
+    }
   }
 
-  if (leave.status !== 'pending' && user.role !== 'admin') {
-    return NextResponse.json({ success: false, error: 'Cannot delete non-pending leave' }, { status: 400 });
+  // If the leave was approved, revert the attendance records for those dates
+  // so the employee's attendance status and leave balance are reset correctly.
+  if (leave.status === 'approved') {
+    await revertAttendanceLeaveStatus(leave.userId.toString(), leave.startDate, leave.endDate);
   }
 
   await leave.deleteOne();
   return NextResponse.json({ success: true });
+}
+
+/**
+ * Revert attendance records that were set to on_leave back to absent
+ * (we don't know their original status, so absent is the safe default —
+ * admin can correct individually if needed).
+ */
+async function revertAttendanceLeaveStatus(
+  userId: string,
+  startDate: Date,
+  endDate: Date
+) {
+  const cursor = new Date(startDate);
+  while (cursor <= endDate) {
+    const dateStr = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+    const dateMidnight = localDateToUtcMidnight(dateStr);
+
+    // Only revert records that are currently on_leave — don't touch records
+    // that may have been manually corrected to something else.
+    await AttendanceRecord.findOneAndUpdate(
+      { userId, date: dateMidnight, status: 'on_leave' },
+      { $set: { status: 'absent' } },
+      { upsert: false }
+    );
+
+    cursor.setDate(cursor.getDate() + 1);
+  }
 }
