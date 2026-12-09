@@ -1,17 +1,17 @@
-import { NextRequest, NextResponse } from 'next/server';
+import {
+    classifyCheckIn,
+    computeDeductionAmount,
+    computeSalaryRates,
+    dateToMinutesPKT,
+    localDateToUtcMidnight,
+    resolveDeduction,
+} from '@/lib/attendance';
+import { verifyAuth } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 import AttendanceRecord from '@/models/AttendanceRecord';
 import EmployeeProfile from '@/models/EmployeeProfile';
 import OfficeSettings from '@/models/OfficeSettings';
-import { verifyAuth } from '@/lib/auth';
-import {
-  classifyCheckIn,
-  resolveDeduction,
-  computeSalaryRates,
-  computeDeductionAmount,
-  localDateToUtcMidnight,
-  dateToMinutesPKT,
-} from '@/lib/attendance';
+import { NextRequest, NextResponse } from 'next/server';
 
 /**
  * PATCH /api/attendance/admin
@@ -159,15 +159,78 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Auto-calculate late flag and deductions from check-in time
+  let isLate = false;
+  let deductionType: 'none' | 'hourly' | 'half_day' | 'full_day' = 'none';
+  let deductionAmount = 0;
+  let monthlyLateCount = 0;
+  let leaveAbsorbed = false;
+
+  if (checkInTime && (status === 'present' || status === 'late')) {
+    let settings = await OfficeSettings.findOne();
+    if (!settings) settings = await OfficeSettings.create({});
+
+    const checkInDate = new Date(checkInTime);
+    const classification = classifyCheckIn(checkInDate, settings);
+    isLate = classification.isLate;
+
+    if (isLate) {
+      const checkInMin = dateToMinutesPKT(checkInDate);
+      const pktDate = new Date(checkInDate.toLocaleString('en-US', { timeZone: 'Asia/Karachi' }));
+      const monthStartPKT = new Date(pktDate.getFullYear(), pktDate.getMonth(), 1);
+      const monthEndPKT = new Date(pktDate.getFullYear(), pktDate.getMonth() + 1, 0, 23, 59, 59);
+
+      const priorLates = await AttendanceRecord.countDocuments({
+        userId,
+        isLate: true,
+        date: { $gte: monthStartPKT, $lte: monthEndPKT },
+      });
+      monthlyLateCount = priorLates + 1;
+
+      const usedLeave = await AttendanceRecord.countDocuments({
+        userId,
+        leaveAbsorbed: true,
+        date: { $gte: monthStartPKT, $lte: monthEndPKT },
+      });
+      const remainingLeave = Math.max(0, settings.monthlyPaidLeaveAllowance - usedLeave);
+      const resolution = resolveDeduction(
+        priorLates,
+        classification.rawDeductionType,
+        settings,
+        remainingLeave,
+        checkInMin
+      );
+      deductionType = resolution.deductionType;
+      leaveAbsorbed = resolution.leaveAbsorbed;
+
+      const profile = await EmployeeProfile.findOne({ userId, isActive: true });
+      if (profile) {
+        const rates = computeSalaryRates(profile.monthlySalary);
+        deductionAmount = computeDeductionAmount(deductionType, rates);
+      }
+    }
+  }
+
+  // Calculate worked minutes if both times provided
+  let totalMinutesWorked: number | null = null;
+  if (checkInTime && checkOutTime) {
+    totalMinutesWorked = Math.round(
+      (new Date(checkOutTime).getTime() - new Date(checkInTime).getTime()) / 60000
+    );
+  }
+
   const record = await AttendanceRecord.create({
     userId,
     date: dateMidnight,
     checkInTime: checkInTime ? new Date(checkInTime) : null,
     checkOutTime: checkOutTime ? new Date(checkOutTime) : null,
-    status,
-    isLate: false,
-    deductionType: 'none',
-    deductionAmount: 0,
+    status: isLate ? 'late' : status,
+    isLate,
+    monthlyLateCount,
+    deductionType,
+    deductionAmount,
+    leaveAbsorbed,
+    totalMinutesWorked,
     isUnauthorizedAbsence: isUnauthorizedAbsence || false,
     adminCorrectionNote: reason.trim(),
   });
