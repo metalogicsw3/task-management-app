@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ success: true, leaves });
 }
 
-/** POST /api/leaves — Employee applies for leave */
+/** POST /api/leaves — Employee applies for leave, or admin records one on behalf of an employee */
 export async function POST(request: NextRequest) {
   const user = await verifyAuth(request);
   if (!user) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
   if (!settings) settings = await OfficeSettings.create({});
 
   const body = await request.json();
-  const { startDate, endDate, reason, leaveType, duration } = body;
+  const { startDate, endDate, reason, leaveType, duration, userId: bodyUserId, autoApprove } = body;
 
   if (!startDate || !endDate || !reason?.trim()) {
     return NextResponse.json(
@@ -67,8 +67,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Advance notice check (employees must apply at least N days in advance)
-  if (user.role !== 'admin') {
+  // Admins can submit on behalf of any employee (bodyUserId) and bypass advance-notice
+  const isAdmin = user.role === 'admin';
+  const targetUserId = isAdmin && bodyUserId ? bodyUserId : user.userId;
+
+  // Advance notice check — employees only, not admins
+  if (!isAdmin) {
     const today = new Date(todayPKT());
     const daysAhead = Math.floor((start.getTime() - today.getTime()) / 86400000);
     if (daysAhead < settings.leaveAdvanceNoticeDays) {
@@ -82,9 +86,8 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Check monthly allowance not already used if leaveType is monthly_allowance
-  const targetUserId = user.userId;
-  if (leaveType === 'monthly_allowance' || !leaveType) {
+  // Monthly allowance check — employees only; admins can override
+  if (!isAdmin && (leaveType === 'monthly_allowance' || !leaveType)) {
     const monthStart = new Date(start.getFullYear(), start.getMonth(), 1);
     const monthEnd = new Date(start.getFullYear(), start.getMonth() + 1, 0, 23, 59, 59);
 
@@ -97,16 +100,16 @@ export async function POST(request: NextRequest) {
 
     if (usedAllowance >= settings.monthlyPaidLeaveAllowance) {
       return NextResponse.json(
-        {
-          success: false,
-          error: 'Monthly paid leave allowance already used for this month.',
-        },
+        { success: false, error: 'Monthly paid leave allowance already used for this month.' },
         { status: 400 }
       );
     }
   }
 
   const workingDaysCovered = countWorkingDays(start, end, settings.workingDays);
+
+  // Admin can create a leave as already-approved (retroactive/backdated)
+  const status = isAdmin && autoApprove ? 'approved' : 'pending';
 
   const leave = await LeaveRequest.create({
     userId: targetUserId,
@@ -116,8 +119,28 @@ export async function POST(request: NextRequest) {
     endDate: end,
     workingDaysCovered,
     reason: reason.trim(),
-    status: 'pending',
+    status,
+    ...(isAdmin && autoApprove
+      ? { reviewedBy: user.userId, reviewedAt: new Date(), adminNote: 'Created and approved by admin' }
+      : {}),
   });
+
+  // If auto-approved, also mark attendance records as on_leave for covered dates
+  if (isAdmin && autoApprove) {
+    const { localDateToUtcMidnight } = await import('@/lib/attendance');
+    const AttendanceRecord = (await import('@/models/AttendanceRecord')).default;
+    const cursor = new Date(start);
+    while (cursor <= end) {
+      const dateStr = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+      const dateMidnight = localDateToUtcMidnight(dateStr);
+      await AttendanceRecord.findOneAndUpdate(
+        { userId: targetUserId, date: dateMidnight },
+        { $set: { status: 'on_leave', deductionType: 'none', deductionAmount: 0 } },
+        { upsert: false }
+      );
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
 
   const populated = await leave.populate('userId', 'username email');
   return NextResponse.json({ success: true, leave: populated }, { status: 201 });
