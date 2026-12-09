@@ -6,7 +6,7 @@ import LeaveRequestPanel from './LeaveRequestPanel';
 import MonthlySalarySummary from './MonthlySalarySummary';
 import EmployeeManagementPanel from './EmployeeManagementPanel';
 import OfficeSettingsPanel from './OfficeSettingsPanel';
-import AttendanceCalendar from './AttendanceCalendar';
+import AdminAttendanceCalendar from './AdminAttendanceCalendar';
 
 type AdminTab = 'overview' | 'attendance' | 'leaves' | 'payroll' | 'employees' | 'settings';
 
@@ -45,6 +45,8 @@ export default function AdminAttendanceDashboard() {
         if (d.success) setPendingLeaveCount(d.leaves.length);
       });
   }, []);
+
+  const todayStr = new Date().toISOString().split('T')[0];
 
   const tabs: { id: AdminTab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
@@ -127,7 +129,7 @@ export default function AdminAttendanceDashboard() {
             </div>
           )}
 
-          <AttendanceCalendar />
+          <AdminAttendanceCalendar />
         </div>
       )}
 
