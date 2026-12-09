@@ -14,6 +14,8 @@ export interface IUser {
     canManageUsers: boolean;
     canAccessAttendance: boolean;
   };
+  passwordResetToken?: string;
+  passwordResetExpires?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -66,7 +68,9 @@ const userSchema = new mongoose.Schema({
       type: Boolean,
       default: false
     }
-  }
+  },
+  passwordResetToken:   { type: String,  default: null },
+  passwordResetExpires: { type: Date,    default: null },
 }, {
   timestamps: true
 });
