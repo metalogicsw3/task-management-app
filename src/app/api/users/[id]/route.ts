@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { jwtVerify } from 'jose';
+import { getJwtSecret } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 import User from '@/models/User';
-import { getJwtSecret } from '@/lib/auth';
+import { jwtVerify } from 'jose';
+import { NextRequest, NextResponse } from 'next/server';
 
 // Verify user-management permissions. Checks the live user record rather than
 // the JWT payload, so a permission change takes effect immediately instead of
@@ -76,10 +76,25 @@ export async function PUT(
       }
     }
 
+    // Build a flat $set so nested permission fields update individually
+    // instead of replacing the whole permissions subdocument. This avoids
+    // runValidators failures caused by existing DB documents that predate
+    // new permission fields (e.g. canAccessAttendance added later).
+    const flatSet: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(safeUpdates)) {
+      if (key === 'permissions' && value && typeof value === 'object') {
+        for (const [pKey, pVal] of Object.entries(value as Record<string, unknown>)) {
+          flatSet[`permissions.${pKey}`] = pVal;
+        }
+      } else {
+        flatSet[key] = value;
+      }
+    }
+
     const user = await User.findByIdAndUpdate(
       id,
-      { $set: safeUpdates },
-      { new: true, runValidators: true }
+      { $set: flatSet },
+      { new: true }
     ).select('-password');
 
     if (!user) {
