@@ -6,6 +6,7 @@ import OfficeSettings from '@/models/OfficeSettings';
 import LeaveRequest from '@/models/LeaveRequest';
 import { verifyAuth } from '@/lib/auth';
 import { computeSalaryRates } from '@/lib/attendance';
+import mongoose from 'mongoose';
 
 /**
  * GET /api/payroll/live?year=YYYY&month=M&userId=...
@@ -39,7 +40,8 @@ export async function GET(request: NextRequest) {
   }
 
   // Employee profile (salary)
-  const profile = await EmployeeProfile.findOne({ userId: targetUserId }).populate('userId', 'username email');
+  const targetObjectId = new mongoose.Types.ObjectId(targetUserId);
+  const profile = await EmployeeProfile.findOne({ userId: targetObjectId }).populate('userId', 'username email');
   if (!profile) {
     return NextResponse.json({ success: false, error: 'No employee profile found.' }, { status: 404 });
   }
@@ -52,7 +54,7 @@ export async function GET(request: NextRequest) {
 
   // Pull all attendance records for the month
   const attendance = await AttendanceRecord.find({
-    userId: targetUserId,
+    userId: targetObjectId,
     date:   { $gte: monthStart, $lte: monthEnd },
   }).sort({ date: 1 });
 
@@ -109,13 +111,19 @@ export async function GET(request: NextRequest) {
     if (rec.deductionType === 'full_day') fullDayDeductions  += rates.dailyRate;
   }
 
-  // Approved leave requests that are NOT already in attendance records
-  // (future leaves that haven't had attendance records created yet)
-  const approvedFutureLeaves = await LeaveRequest.countDocuments({
-    userId:    targetUserId,
+  // Count ALL approved monthly-allowance leaves for this month from the LeaveRequest collection.
+  // This is the authoritative source — attendance records may not exist yet for future dates.
+  const approvedLeaveRequests = await LeaveRequest.find({
+    userId:    targetObjectId,
     status:    'approved',
+    leaveType: 'monthly_allowance',
     startDate: { $gte: monthStart, $lte: monthEnd },
   });
+  const approvedFutureLeaves = approvedLeaveRequests.length;
+  // Total leave days used this month (from leave requests — covers past and future)
+  const totalLeaveDaysUsed = approvedLeaveRequests.reduce(
+    (sum, l) => sum + (l.workingDaysCovered || 1), 0
+  );
 
   const totalDeductions = hourlyDeductions + halfDayDeductions + fullDayDeductions + unauthDeductions;
   const estimatedSalary = Math.max(0, profile.monthlySalary - totalDeductions);
@@ -159,6 +167,8 @@ export async function GET(request: NextRequest) {
       unauthorizedAbsences,
       leaveAllowanceUsed,
       leaveAllowanceTotal:   settings.monthlyPaidLeaveAllowance,
+      totalLeaveDaysUsed,
+      leaveAllowanceRemaining: Math.max(0, settings.monthlyPaidLeaveAllowance - totalLeaveDaysUsed),
       lateRows,
     },
     deductions: {

@@ -3,6 +3,7 @@ import { verifyAuth } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 import LeaveRequest from '@/models/LeaveRequest';
 import OfficeSettings from '@/models/OfficeSettings';
+import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 
 /** GET /api/leaves */
@@ -19,12 +20,14 @@ export async function GET(request: NextRequest) {
   const filter: Record<string, unknown> = {};
 
   if (user.role === 'admin') {
-    if (requestedUserId) filter.userId = requestedUserId;
+    if (requestedUserId) {
+      filter.userId = new mongoose.Types.ObjectId(requestedUserId);
+    }
   } else {
     if (requestedUserId && requestedUserId !== user.userId) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
-    filter.userId = user.userId;
+    filter.userId = new mongoose.Types.ObjectId(user.userId);
   }
 
   if (status) filter.status = status;
@@ -70,6 +73,8 @@ export async function POST(request: NextRequest) {
   // Admins can submit on behalf of any employee (bodyUserId) and bypass advance-notice
   const isAdmin = user.role === 'admin';
   const targetUserId = isAdmin && bodyUserId ? bodyUserId : user.userId;
+  // Always use ObjectId for DB queries to avoid string vs ObjectId mismatch
+  const targetObjectId = new mongoose.Types.ObjectId(targetUserId);
 
   // Advance notice check — employees only, not admins
   if (!isAdmin) {
@@ -92,7 +97,7 @@ export async function POST(request: NextRequest) {
     const monthEnd = new Date(start.getFullYear(), start.getMonth() + 1, 0, 23, 59, 59);
 
     const usedAllowance = await LeaveRequest.countDocuments({
-      userId: targetUserId,
+      userId: targetObjectId,
       leaveType: 'monthly_allowance',
       status: 'approved',
       startDate: { $gte: monthStart, $lte: monthEnd },
@@ -112,7 +117,7 @@ export async function POST(request: NextRequest) {
   const status = isAdmin && autoApprove ? 'approved' : 'pending';
 
   const leave = await LeaveRequest.create({
-    userId: targetUserId,
+    userId: targetObjectId,
     leaveType: leaveType || 'monthly_allowance',
     duration: duration || 'full_day',
     startDate: start,
@@ -134,7 +139,7 @@ export async function POST(request: NextRequest) {
       const dateStr = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
       const dateMidnight = localDateToUtcMidnight(dateStr);
       await AttendanceRecord.findOneAndUpdate(
-        { userId: targetUserId, date: dateMidnight },
+        { userId: targetObjectId, date: dateMidnight },
         { $set: { status: 'on_leave', deductionType: 'none', deductionAmount: 0 } },
         { upsert: false }
       );

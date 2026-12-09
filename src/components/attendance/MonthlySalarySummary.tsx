@@ -45,6 +45,8 @@ interface LiveData {
     unauthorizedAbsences: number;
     leaveAllowanceUsed: number;
     leaveAllowanceTotal: number;
+    totalLeaveDaysUsed: number;
+    leaveAllowanceRemaining: number;
     lateRows: Array<{
       date: string;
       checkInTime: string | null;
@@ -157,7 +159,8 @@ function LiveSalaryView({ userId }: { userId?: string }) {
           <Row label="Total Hours Worked"      value={`${data.attendance.totalHoursWorked}h`} />
           <Row label="Early Departures"        value={data.attendance.earlyDepartures} />
           <Row label="Unauthorized Absences"   value={data.attendance.unauthorizedAbsences} />
-          <Row label="Leave Allowance Used"    value={`${data.attendance.leaveAllowanceUsed} / ${data.attendance.leaveAllowanceTotal} day(s)`} />
+          <Row label="Leave Allowance Used"    value={`${data.attendance.totalLeaveDaysUsed} / ${data.attendance.leaveAllowanceTotal} day(s)`} />
+          <Row label="Leave Allowance Remaining" value={`${data.attendance.leaveAllowanceRemaining} day(s)`} bonus={data.attendance.leaveAllowanceRemaining > 0} />
 
           {/* Late arrival breakdown */}
           {data.attendance.lateRows.length > 0 && (
