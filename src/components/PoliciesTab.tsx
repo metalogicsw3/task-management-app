@@ -285,7 +285,7 @@ export default function PoliciesTab() {
                       {p.updatedBy && (
                         <>
                           <span>·</span>
-                          <span>Updated by {p.updatedBy.username}</span>
+                          <span>Updated by {p.updatedBy?.username ?? 'Unknown'}</span>
                         </>
                       )}
                     </div>
@@ -316,7 +316,7 @@ export default function PoliciesTab() {
                 <h2 className="text-lg font-semibold text-gray-900">{viewPolicy.title}</h2>
                 <p className="text-xs text-gray-400 mt-0.5">
                   Effective {new Date(viewPolicy.effectiveDate).toLocaleDateString('en-PK', { day: 'numeric', month: 'long', year: 'numeric' })}
-                  {viewPolicy.createdBy && ` · Created by ${viewPolicy.createdBy.username}`}
+                  {viewPolicy.createdBy?.username && ` · Created by ${viewPolicy.createdBy.username}`}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
