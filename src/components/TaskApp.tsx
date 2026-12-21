@@ -10,7 +10,6 @@ import HostingManagement from '@/components/HostingManagement';
 import InvoicesTab from '@/components/invoices/InvoicesTab';
 import Logo from '@/components/Logo';
 import MonthlyExpenses from '@/components/MonthlyExpenses';
-import PoliciesTab from '@/components/PoliciesTab';
 import TaskList from '@/components/TaskList';
 import TeamTasksPage from '@/components/TeamTasksPage';
 import UserManagement from '@/components/UserManagement';
@@ -38,7 +37,7 @@ export default function TaskApp() {
   const [selectedGroup] = useState<string>('all');
   const [showYearEarnings, setShowYearEarnings] = useState(false);
   const [showProjectValue, setShowProjectValue] = useState(false);
-  const [activeTab, setActiveTab] = useState<'tasks' | 'clients' | 'hosting' | 'expenses' | 'users' | 'company-data' | 'team-tasks' | 'invoices' | 'attendance' | 'policies'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'clients' | 'hosting' | 'expenses' | 'users' | 'company-data' | 'team-tasks' | 'invoices' | 'attendance'>('tasks');
   const [openClientTabs, setOpenClientTabs] = useState<string[]>([]);
   const [activeClientTab, setActiveClientTab] = useState<string | null>(null);
   const hasSetInitialTab = useRef(false);
@@ -383,24 +382,6 @@ export default function TaskApp() {
                 <span className="flex-1 text-left">Attendance</span>
               </button>
             )}
-
-            {/* Policies — visible to all */}
-            <button
-              onClick={() => {
-                setActiveTab('policies');
-                setActiveClientTab(null);
-              }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                activeTab === 'policies'
-                  ? 'bg-teal-50 text-teal-600'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-              }`}
-            >
-              <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span className="flex-1 text-left">Policies</span>
-            </button>
           </div>
 
           {/* Open client tabs */}
@@ -666,11 +647,6 @@ export default function TaskApp() {
               ) : (
                 <EmployeeAttendanceDashboard />
               )}
-            </div>
-          ) : activeTab === 'policies' ? (
-            /* Policies Content */
-            <div className="flex-1 bg-gray-50 overflow-auto">
-              <PoliciesTab />
             </div>
           ) : (
             /* No Permission Message */
