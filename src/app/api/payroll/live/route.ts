@@ -180,9 +180,7 @@ export async function GET(request: NextRequest) {
     employee: {
       id:         profile._id,
       userId:     targetUserId,
-      username:   typeof profile.userId === 'object'
-        ? (profile.userId as { username: string }).username
-        : '',
+      username:   (profile.userId as { username?: string } | null)?.username ?? '',
       employeeId: profile.employeeId,
     },
     salary: {

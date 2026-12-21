@@ -1,5 +1,6 @@
 'use client';
 
+import { userRefName } from '@/lib/user-ref';
 import { PayrollRecord } from '@/types/attendance';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -362,7 +363,7 @@ function AdminPayrollView({ userId }: { userId?: string }) {
       ) : (
         <div className="space-y-5">
           {records.map((rec) => {
-            const empName = typeof rec.userId === 'object' ? rec.userId.username : rec.userId;
+            const empName = userRefName(rec.userId);
             return (
               <div key={rec._id} className="border border-gray-200 rounded-xl overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-200">

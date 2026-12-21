@@ -21,7 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: Params }) 
   if (!record) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
 
   // Non-admin can only view own record
-  if (user.role !== 'admin' && record.userId._id.toString() !== user.userId) {
+  if (user.role !== 'admin' && record.userId?._id?.toString() !== user.userId) {
     return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   }
 

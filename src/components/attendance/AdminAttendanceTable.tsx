@@ -1,5 +1,6 @@
 'use client';
 
+import { userRefName } from '@/lib/user-ref';
 import { AttendanceRecord } from '@/types/attendance';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -298,7 +299,7 @@ export default function AdminAttendanceTable() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {records.map((rec) => {
-                const username = typeof rec.userId === 'object' ? rec.userId.username : rec.userId;
+                const username = userRefName(rec.userId);
                 return (
                   <tr key={rec._id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-3 font-medium text-gray-900">{username}</td>
@@ -478,7 +479,7 @@ export default function AdminAttendanceTable() {
       {editRecord && (
         <Modal
           title="Correct Attendance Record"
-          subtitle={`${typeof editRecord.userId === 'object' ? editRecord.userId.username : editRecord.userId} · ${fmtDate(editRecord.date)}`}
+          subtitle={`${userRefName(editRecord.userId)} · ${fmtDate(editRecord.date)}`}
           onClose={() => setEditRecord(null)}
         >
           <div className="space-y-3">

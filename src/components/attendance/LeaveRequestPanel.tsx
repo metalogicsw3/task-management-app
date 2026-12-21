@@ -1,5 +1,6 @@
 'use client';
 
+import { userRefName } from '@/lib/user-ref';
 import { LeaveRequest } from '@/types/attendance';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -239,7 +240,7 @@ function LeaveCard({
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [pendingAction, setPendingAction] = useState<'approve' | 'reject' | null>(null);
 
-  const username = typeof leave.userId === 'object' ? leave.userId.username : leave.userId;
+  const username = userRefName(leave.userId);
 
   const confirmAction = (action: 'approve' | 'reject') => {
     onAction(leave._id, action, adminNote);

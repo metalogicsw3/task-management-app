@@ -19,7 +19,7 @@ export async function GET(request: NextRequest, { params }: { params: Params }) 
   }
 
   // Non-admin can only view own profile
-  if (user.role !== 'admin' && profile.userId._id.toString() !== user.userId) {
+  if (user.role !== 'admin' && profile.userId?._id?.toString() !== user.userId) {
     return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
   }
 

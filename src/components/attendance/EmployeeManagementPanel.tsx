@@ -54,7 +54,8 @@ export default function EmployeeManagementPanel() {
       // Build a map: userId → profile
       const profileMap = new Map<string, EmployeeProfile>();
       for (const p of profiles) {
-        const uid = typeof p.userId === 'object' ? p.userId._id : String(p.userId);
+        if (!p.userId) continue; // user account was deleted
+        const uid = typeof p.userId === 'object' ? p.userId._id : p.userId;
         profileMap.set(uid, p);
       }
 

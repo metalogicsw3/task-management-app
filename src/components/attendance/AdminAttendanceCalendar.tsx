@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { userRefName } from '@/lib/user-ref';
 import { AttendanceRecord } from '@/types/attendance';
 
 const MONTH_NAMES = [
@@ -274,7 +275,7 @@ function DayDetailModal({
           ) : (
             <div className="space-y-2">
               {sorted.map((rec) => {
-                const username = typeof rec.userId === 'object' ? rec.userId.username : String(rec.userId);
+                const username = userRefName(rec.userId);
                 const workedMin = rec.totalMinutesWorked;
                 return (
                   <div

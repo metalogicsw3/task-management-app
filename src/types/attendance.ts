@@ -1,3 +1,5 @@
+import type { UserRef } from '@/lib/user-ref';
+
 export type AttendanceStatus =
   | 'present'
   | 'late'
@@ -14,7 +16,7 @@ export type LeaveType = 'monthly_allowance' | 'unpaid' | 'other';
 
 export interface AttendanceRecord {
   _id: string;
-  userId: { _id: string; username: string; email: string } | string;
+  userId: UserRef;
   date: string;
   checkInTime: string | null;
   checkOutTime: string | null;
@@ -38,7 +40,7 @@ export interface AttendanceRecord {
 
 export interface LeaveRequest {
   _id: string;
-  userId: { _id: string; username: string; email: string } | string;
+  userId: UserRef;
   leaveType: LeaveType;
   duration: 'full_day' | 'half_day';
   startDate: string;
@@ -55,7 +57,7 @@ export interface LeaveRequest {
 
 export interface EmployeeProfile {
   _id: string;
-  userId: { _id: string; username: string; email: string; role: string } | string;
+  userId: UserRef;
   employeeId: string;
   monthlySalary: number;
   designation: string;
@@ -83,7 +85,7 @@ export interface PayrollAdjustment {
 
 export interface PayrollRecord {
   _id: string;
-  userId: { _id: string; username: string; email: string } | string;
+  userId: UserRef;
   year: number;
   month: number;
   baseMonthlySalary: number;
