@@ -23,6 +23,12 @@ export interface IOfficeSettings {
    */
   allowFullDayLeaveAbsorption: boolean;
   approvedIPs: string[]; // office IP addresses allowed for attendance marking
+  /** Public IP last reported by the trusted office computer (auto-updated). */
+  officeDeviceIp: string | null;
+  officeDeviceLastSeenAt: Date | null;
+  officeDeviceRegisteredAt: Date | null;
+  /** SHA-256 of the office computer's secret token. Never returned by default. */
+  officeDeviceTokenHash: string | null;
   leaveAdvanceNoticeDays: number; // minimum days in advance for leave requests
   createdAt: Date;
   updatedAt: Date;
@@ -53,6 +59,10 @@ const officeSettingsSchema = new mongoose.Schema(
       default: ['39.46.112.198', '147.90.99.134'],
     },
     leaveAdvanceNoticeDays: { type: Number, default: 7 },
+    officeDeviceIp: { type: String, default: null },
+    officeDeviceLastSeenAt: { type: Date, default: null },
+    officeDeviceRegisteredAt: { type: Date, default: null },
+    officeDeviceTokenHash: { type: String, default: null, select: false },
   },
   { timestamps: true }
 );

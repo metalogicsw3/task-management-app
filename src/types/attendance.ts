@@ -142,4 +142,7 @@ export interface OfficeSettings {
   allowFullDayLeaveAbsorption: boolean;
   approvedIPs: string[];
   leaveAdvanceNoticeDays: number;
+  officeDeviceIp: string | null;
+  officeDeviceLastSeenAt: string | null;
+  officeDeviceRegisteredAt: string | null;
 }

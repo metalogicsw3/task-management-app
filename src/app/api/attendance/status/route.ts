@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (!settings) settings = await OfficeSettings.create({});
 
   const clientIp = extractClientIp(request);
-  const ipApproved = isApprovedIp(clientIp, settings.approvedIPs);
+  const ipApproved = isApprovedIp(clientIp, settings);
 
   const todayStr = todayPKT();
   const todayMidnight = localDateToUtcMidnight(todayStr);

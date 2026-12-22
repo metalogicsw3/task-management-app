@@ -7,6 +7,7 @@ import { ClientProvider } from "@/contexts/ClientContext";
 import { ProjectTypeProvider } from "@/contexts/ProjectTypeContext";
 import { ExpenseCategoryProvider } from "@/contexts/ExpenseCategoryContext";
 import { CompanyDataCategoryProvider } from "@/contexts/CompanyDataCategoryContext";
+import OfficeDeviceHeartbeat from "@/components/attendance/OfficeDeviceHeartbeat";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -34,6 +35,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <OfficeDeviceHeartbeat />
         <AuthProvider>
           <AssigneeProvider>
             <GroupProvider>

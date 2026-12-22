@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
 
   // --- IP Validation ---
   const clientIp = extractClientIp(request);
-  if (!isApprovedIp(clientIp, settings.approvedIPs)) {
+  if (!isApprovedIp(clientIp, settings)) {
     return NextResponse.json(
       {
         success: false,

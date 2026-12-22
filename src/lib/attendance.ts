@@ -282,9 +282,34 @@ function isValidIp(ip: string): boolean {
   return ipv4.test(ip) || ipv6.test(ip);
 }
 
-export function isApprovedIp(ip: string | null, approvedIPs: string[]): boolean {
+/**
+ * True when `ip` is one of the manually approved office IPs, or the IP last
+ * reported by the trusted office computer (see /api/office-settings/office-device).
+ */
+export function isApprovedIp(
+  ip: string | null,
+  settings: Pick<IOfficeSettings, 'approvedIPs' | 'officeDeviceIp'>
+): boolean {
   if (!ip) return false;
-  return approvedIPs.includes(ip);
+  return (settings.approvedIPs || []).includes(ip) || settings.officeDeviceIp === ip;
+}
+
+/**
+ * Whether the office computer may update the office IP right now: working days,
+ * from 2h before office start to 2h after office end (PKT). Outside these hours
+ * a laptop taken home must not turn the home connection into the "office" IP.
+ */
+export function isWithinOfficeDeviceWindow(
+  settings: Pick<IOfficeSettings, 'workingDays' | 'officeStartTime' | 'officeEndTime'>,
+  now: Date = new Date()
+): boolean {
+  const pkt = toLocalPKT(now);
+  if (!(settings.workingDays || []).includes(pkt.getDay())) return false;
+  const minutes = pkt.getHours() * 60 + pkt.getMinutes();
+  return (
+    minutes >= timeToMinutes(settings.officeStartTime) - 120 &&
+    minutes <= timeToMinutes(settings.officeEndTime) + 120
+  );
 }
 
 // ---------------------------------------------------------------------------

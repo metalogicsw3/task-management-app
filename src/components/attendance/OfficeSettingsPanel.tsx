@@ -2,6 +2,18 @@
 
 import { OfficeSettings } from '@/types/attendance';
 import { useEffect, useState } from 'react';
+import { OFFICE_DEVICE_MARKER } from './OfficeDeviceHeartbeat';
+
+interface OfficeDeviceStatus {
+  registered: boolean;
+  officeDeviceIp: string | null;
+  officeDeviceLastSeenAt: string | null;
+  isThisDevice: boolean;
+  detectedIp: string | null;
+}
+
+const fmtDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -12,6 +24,8 @@ export default function OfficeSettingsPanel() {
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [form, setForm] = useState<Partial<OfficeSettings>>({});
   const [newIp, setNewIp] = useState('');
+  const [device, setDevice] = useState<OfficeDeviceStatus | null>(null);
+  const [deviceBusy, setDeviceBusy] = useState(false);
 
   useEffect(() => {
     fetch('/api/office-settings')
@@ -24,6 +38,44 @@ export default function OfficeSettingsPanel() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    fetch('/api/office-settings/office-device')
+      .then((r) => r.json())
+      .then((d) => { if (d.success) setDevice(d); })
+      .catch(() => {});
+  }, []);
+
+  const changeOfficeDevice = async (method: 'POST' | 'DELETE') => {
+    if (method === 'POST' && device?.registered && !device.isThisDevice &&
+      !confirm('Another computer is the office computer. Use this computer instead?')) return;
+    if (method === 'DELETE' && !confirm('Stop using the office computer? Its IP will no longer be approved.')) return;
+    setDeviceBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/office-settings/office-device', { method });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      setDevice(data);
+      if (method === 'POST') localStorage.setItem(OFFICE_DEVICE_MARKER, '1');
+      else localStorage.removeItem(OFFICE_DEVICE_MARKER);
+      setMessage({
+        text: method === 'POST' ? 'This computer is now the office computer.' : 'Office computer removed.',
+        type: 'success',
+      });
+    } catch (err) {
+      setMessage({ text: err instanceof Error ? err.message : 'Network error.', type: 'error' });
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
+
+  const addCurrentIp = () => {
+    const ip = device?.detectedIp;
+    if (!ip) return;
+    const existing = form.approvedIPs || [];
+    if (!existing.includes(ip)) setForm((f) => ({ ...f, approvedIPs: [...existing, ip] }));
+  };
 
   const save = async () => {
     setSaving(true);
@@ -290,8 +342,62 @@ export default function OfficeSettingsPanel() {
             >
               Add
             </button>
+            {device?.detectedIp && !(form.approvedIPs || []).includes(device.detectedIp) && (
+              <button
+                onClick={addCurrentIp}
+                title={`Add ${device.detectedIp}, then Save Changes`}
+                className="px-4 py-2 border border-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50"
+              >
+                Use my current IP
+              </button>
+            )}
           </div>
         </Section>
+
+        {/* Office computer: keeps a changing (non-static) office IP approved automatically */}
+        {device && (
+          <Section title="Office Computer">
+            <p className="text-xs text-gray-500 mb-3">
+              If your office internet has no static IP, mark one computer that stays in the office.
+              While the CRM is open on it, it updates the office IP automatically every few minutes,
+              during office hours on working days.
+            </p>
+            {device.registered ? (
+              <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                <div className="min-w-0">
+                  <span className="text-sm font-mono text-gray-900">{device.officeDeviceIp ?? '—'}</span>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {device.isThisDevice ? 'This computer' : 'Another computer'}
+                    {device.officeDeviceLastSeenAt && ` · updated ${fmtDateTime(device.officeDeviceLastSeenAt)}`}
+                  </p>
+                </div>
+                <button
+                  onClick={() => changeOfficeDevice('DELETE')}
+                  disabled={deviceBusy}
+                  className="text-xs text-red-500 hover:text-red-700 font-medium disabled:opacity-50"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500">No office computer is set.</p>
+            )}
+            {!device.isThisDevice && (
+              <div className="mt-3">
+                <button
+                  onClick={() => changeOfficeDevice('POST')}
+                  disabled={deviceBusy}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-200 text-white text-sm font-semibold rounded-lg transition-colors"
+                >
+                  {deviceBusy ? 'Saving...' : 'Use this computer as the office computer'}
+                </button>
+                <p className="text-xs text-gray-500 mt-1">
+                  Do this while connected to the office internet. Current IP: {device.detectedIp ?? 'unknown'}
+                </p>
+              </div>
+            )}
+          </Section>
+        )}
       </div>
     </div>
   );
